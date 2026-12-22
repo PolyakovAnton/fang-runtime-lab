@@ -20,7 +20,7 @@ jobs:
           persist-credentials: false
           path: private-fang
       - name: Install runtime
-        run: python -m pip install playwright==1.51.0 'mcp>=1.12,<2' 'groq>=0.20,<1' 'openai>=1.60,<3'
+        run: python -m pip install playwright==1.51.0 'mcp>=1.12,<2' 'groq>=0.20,<1' 'openai>=1.60,<3' cryptography
       - name: Private preflight
         working-directory: private-fang
         run: |
@@ -42,4 +42,16 @@ jobs:
               counts = collections.Counter(json.loads(line)['kind'] for line in f)
           print({k: counts[k] for k in ('observation','speech','action_outcome')})
           assert counts['speech'] and counts['action_outcome']
+          from cryptography.hazmat.primitives import serialization, hashes
+          from cryptography.hazmat.primitives.asymmetric import padding
+          from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+          import base64, os, zlib
+          rows=[json.loads(line) for line in open('/tmp/fang-pilot/session.jsonl')]
+          data=json.dumps([r for r in rows if r['kind'] in ('speech','action_outcome','session_end')],ensure_ascii=False).encode()
+          key=AESGCM.generate_key(bit_length=256); nonce=os.urandom(12)
+          pub=serialization.load_pem_public_key(base64.b64decode('LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUlJQm9qQU5CZ2txaGtpRzl3MEJBUUVGQUFPQ0FZOEFNSUlCaWdLQ0FZRUF5d0JDWEkrWVd4cVlqZ1pIQTFWZwpRald1N2hnT0xINm42anF0UXp3S2xhSjFkMjFrQXdYN2s4Um1qVUNmQ2hZR2piQmNjMy9YdXduWExoVFhmdDZNCmJ4UUw4MjFEN0xMSEJuKzNnOVpKd2hSaC9jdkFVWmdsaENBLzVueXBNUzZrUk8wQ0craytGc0o0emRYeHBYa2IKNVQwWjlqQmVtbzJEbytlTVo2YWpWU0ZvTUhxRFZJVFV3VlJJLy82T040ZC9pdHZqcFZUVzR4NHZUOEc5S2YxbAp3M0FObzlJNVRRdjY4ZTFOMG95YkhsQ0NBU1ZQSXc4MXVzSGxuamkwQVNjUkxwL3hLT3NUVE1OK1hMSVdhM2h0CjZqZysreGZ6d0tRMW00ZnptVEF1V0g1S2ptRnNPbEpsRytQbTlTN0xwOVFBaG1COWZEM2pDa0ErSFM0UlZYZVYKQXdpTVhmSFRscTJ0eVF1RzcxTHFnSDlzWmNUZzIzaDY3OVhKT0lWdThqUkpTRWMyTU4yVzhlcW81cWJkUXE3agpoOEd1c28zMUNtcWlFQTlvRnEzdjRaejh0VWk3MEhBaGVReTJTdXdydGNYdzNpeUlVNUgvcHB0eFY0ZkszMGc4CjV0Q3VvcE1CQkh5VXlDKzlzTDFrNnNpWG1mU0RkQ1pOS01xRUpNTlQ0Vi9aQWdNQkFBRT0KLS0tLS1FTkQgUFVCTElDIEtFWS0tLS0tCg=='))
+          wrapped=pub.encrypt(key,padding.OAEP(mgf=padding.MGF1(hashes.SHA256()),algorithm=hashes.SHA256(),label=None))
+          encrypted=base64.b64encode(wrapped+nonce+AESGCM(key).encrypt(nonce,zlib.compress(data),None)).decode()
+          for i in range(0,len(encrypted),1000): print('FANG_ENCRYPTED '+encrypted[i:i+1000])
+          print('Session elapsed ms:', rows[-1]['elapsed_ms'])
           PY
