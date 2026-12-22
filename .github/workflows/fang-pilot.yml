@@ -34,7 +34,7 @@ jobs:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: |
           test -n "$GROQ_API_KEY" || { echo "Missing Groq secret"; exit 1; }
-          python tools/fang_mcp_session.py --allow-cloud --model openai/gpt-oss-120b --persona-variant card --max-calls 5 --seconds 120 --out /tmp/fang-pilot >/tmp/fang-pilot.log 2>&1 || { python -c 'import re; s=open("/tmp/fang-pilot.log").read(); print("Exception classes:", re.findall(r"(?m)^\\s*(?:[|+]\\s*)?([A-Za-z_][\\w.]*(?:Error|Exception|ExceptionGroup)):", s)); print("HTTP codes:", re.findall(r"HTTP Error ([0-9]{3})", s))'; exit 1; }
+          python tools/fang_mcp_session.py --allow-cloud --model openai/gpt-oss-120b --persona-variant card --max-calls 5 --seconds 120 --out /tmp/fang-pilot >/tmp/fang-pilot.log 2>&1 || { python -c 'import re; s=open("/tmp/fang-pilot.log").read(); print("Exception classes:", re.findall(r"([A-Za-z_][A-Za-z0-9_.]*(?:Error|Exception|ExceptionGroup)):", s)); print("HTTP codes:", re.findall(r"HTTP Error ([0-9]{3})", s)); print("Known markers:", [x for x in ("Connection closed","Executable does not exist","No module named","Permission denied","Missing","Traceback","Timeout","BrowserType.launch","TargetClosedError") if x in s])'; exit 1; }
           python - <<'PY'
           import json, collections
           with open('/tmp/fang-pilot/session.jsonl') as f:
