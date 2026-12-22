@@ -20,7 +20,7 @@ jobs:
           persist-credentials: false
           path: private-fang
       - name: Install runtime
-        run: python -m pip install playwright==1.51.0 'mcp>=1.12,<2'
+        run: python -m pip install playwright==1.51.0 'mcp>=1.12,<2' 'groq>=0.20,<1'
       - name: Private preflight
         working-directory: private-fang
         run: |
@@ -33,17 +33,16 @@ jobs:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: |
           python - <<'PY'
-          import os, urllib.request, urllib.error, json
-          req = urllib.request.Request("https://api.groq.com/openai/v1/models", headers={"Authorization": "Bearer " + os.environ["GROQ_API_KEY"]})
+          from groq import Groq, APIStatusError
           try:
-              with urllib.request.urlopen(req, timeout=20) as r:
-                  data=json.load(r)
-                  print("Models HTTP",r.status)
-                  print("Target model available:", any(x.get("id")=="openai/gpt-oss-120b" for x in data.get("data",[])))
-          except urllib.error.HTTPError as e:
-              body=e.read(8192).decode("utf-8","replace").lower()
-              print("Models HTTP",e.code)
+              models=Groq(timeout=20,max_retries=0).models.list()
+              print("SDK access OK")
+              print("Target model available:",any(x.id=="openai/gpt-oss-120b" for x in models.data))
+          except APIStatusError as e:
+              print("SDK HTTP",e.status_code)
+              body=str(e.body).lower()
               print("Known markers:",[x for x in ("unsupported_country","country","region","invalid_api_key","permission","forbidden","cloudflare","access denied","organization","blocked","restricted") if x in body])
+              print("Response type:",e.response.headers.get("content-type","").split(";")[0])
               raise SystemExit(1)
           PY
       - name: Bounded MCP pilot
