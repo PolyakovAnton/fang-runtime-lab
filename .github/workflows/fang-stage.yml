@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: PolyakovAnton/fang-ai-studio
-          ref: 537de46339010a9f28a7ba96c24392caa1f6bd3a
+          ref: 1932f366bb6a45e535365a1740170a998a0c5920
           token: ${{ secrets.FANG_REPO_TOKEN }}
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -25,4 +25,4 @@ jobs:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: |
           set -o pipefail
-          python -u tools/fang_improv.py 2>/tmp/private.err | grep --line-buffered '^FANG_DATA '
+          python -u tools/fang_live_stage.py 1 2>/tmp/private.err | grep --line-buffered '^FANG_DATA '
