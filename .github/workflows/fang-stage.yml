@@ -20,9 +20,16 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -q 'groq>=0.20,<1' 'mcp>=1.12,<2' 'chess>=1.11,<3' playwright
+      - uses: actions/checkout@v4
+        with:
+          repository: gabrielecirulli/2048
+          ref: 478b6ec346e3787f589e4af751378d06ded4cbbc
+          persist-credentials: false
+          path: tiles
+      - run: google-chrome --version
       - name: Bounded performance
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: |
           set -o pipefail
-          python -u tools/fang_live_stage.py 1 2>/tmp/private.err | grep --line-buffered '^FANG_DATA '
+          python -u tools/fang_tiles_stage.py tiles 0 2>/tmp/private.err | grep --line-buffered '^FANG_DATA '
