@@ -8,12 +8,12 @@ permissions:
 jobs:
   stage:
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 23
     steps:
       - uses: actions/checkout@v4
         with:
           repository: PolyakovAnton/fang-ai-studio
-          ref: c4b3bdde09a5bce3fe8fbf135ddb1df083d9d504
+          ref: 1f3a6cfffbe27080d599be67d411821838037ad6
           token: ${{ secrets.FANG_REPO_TOKEN }}
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -25,4 +25,4 @@ jobs:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: |
           set -o pipefail
-          python -u tools/fang_story_read.py A 2>/tmp/private.err | grep --line-buffered '^FANG_DATA '
+          python -u tools/fang_story_live.py chess 1797951958 2>/tmp/private.err | grep --line-buffered '^FANG_DATA '
