@@ -28,6 +28,24 @@ jobs:
           cd tools
           python -m unittest test_fang_creator_turn test_fang_personality_state test_fang_recording_log >/tmp/fang-tests.log 2>&1 || { echo "Unit tests failed"; exit 1; }
           echo "Preflight passed"
+      - name: Groq access diagnostic
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: |
+          python - <<'PY'
+          import os, urllib.request, urllib.error, json
+          req = urllib.request.Request("https://api.groq.com/openai/v1/models", headers={"Authorization": "Bearer " + os.environ["GROQ_API_KEY"]})
+          try:
+              with urllib.request.urlopen(req, timeout=20) as r:
+                  data=json.load(r)
+                  print("Models HTTP",r.status)
+                  print("Target model available:", any(x.get("id")=="openai/gpt-oss-120b" for x in data.get("data",[])))
+          except urllib.error.HTTPError as e:
+              body=e.read(8192).decode("utf-8","replace").lower()
+              print("Models HTTP",e.code)
+              print("Known markers:",[x for x in ("unsupported_country","country","region","invalid_api_key","permission","forbidden","cloudflare","access denied","organization","blocked","restricted") if x in body])
+              raise SystemExit(1)
+          PY
       - name: Bounded MCP pilot
         working-directory: private-fang
         env:
