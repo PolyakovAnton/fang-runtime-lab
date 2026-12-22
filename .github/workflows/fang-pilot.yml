@@ -35,7 +35,10 @@ jobs:
           FANG_PROVIDER: openrouter
         run: |
           test -n "$OPENROUTER_API_KEY" || { echo "Missing OpenRouter secret"; exit 1; }
-          python tools/fang_mcp_session.py --allow-cloud --model openai/gpt-oss-120b:free --persona-variant card --max-calls 5 --seconds 120 --out /tmp/fang-pilot >/tmp/fang-pilot.log 2>&1 || { python -c 'import re; s=open("/tmp/fang-pilot.log").read(); print("Rate limits:", re.findall(r"GROQ_LIMIT [a-z-]+ [0-9.ms h]+", s)); print("Exception classes:", re.findall(r"([A-Za-z_][A-Za-z0-9_.]*(?:Error|Exception|ExceptionGroup)):", s)); print("HTTP codes:", re.findall(r"HTTP Error ([0-9]{3})", s)); print("Known markers:", [x for x in ("Connection closed","Executable does not exist","No module named","Permission denied","Missing","Traceback","Timeout","BrowserType.launch","TargetClosedError") if x in s])'; exit 1; }
+          MODEL=$(python -c 'from openai import OpenAI; import os; c=OpenAI(api_key=os.environ["OPENROUTER_API_KEY"],base_url="https://openrouter.ai/api/v1"); ids=[m.id for m in c.models.list().data if m.id.endswith(":free")]; preferred=[m for m in ids if any(s in m.lower() for s in ("120b","deepseek","qwen","70b","kimi","gemma"))]; print(next(iter(preferred or ids),""))')
+          test -n "$MODEL" || { echo "No free models available"; exit 1; }
+          echo "Selected free model: $MODEL"
+          python tools/fang_mcp_session.py --allow-cloud --model "$MODEL" --persona-variant card --max-calls 5 --seconds 120 --out /tmp/fang-pilot >/tmp/fang-pilot.log 2>&1 || { python -c 'import re; s=open("/tmp/fang-pilot.log").read(); print("Rate limits:", re.findall(r"GROQ_LIMIT [a-z-]+ [0-9.ms h]+", s)); print("Exception classes:", re.findall(r"([A-Za-z_][A-Za-z0-9_.]*(?:Error|Exception|ExceptionGroup)):", s)); print("HTTP codes:", re.findall(r"HTTP Error ([0-9]{3})", s)); print("Known markers:", [x for x in ("Connection closed","Executable does not exist","No module named","Permission denied","Missing","Traceback","Timeout","BrowserType.launch","TargetClosedError") if x in s])'; exit 1; }
           python - <<'PY'
           import json, collections
           with open('/tmp/fang-pilot/session.jsonl') as f:
