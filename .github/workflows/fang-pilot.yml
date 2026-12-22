@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: PolyakovAnton/fang-ai-studio
-          ref: d112282fd1310f250486a88b7428906a3514dc2e
+          ref: c9e6027e0c4411ba8ca5b0e03a38cbdea67a9dcf
           token: ${{ secrets.FANG_REPO_TOKEN }}
           persist-credentials: false
           path: private-fang
@@ -28,30 +28,18 @@ jobs:
           cd tools
           python -m unittest test_fang_creator_turn test_fang_personality_state test_fang_recording_log >/tmp/fang-tests.log 2>&1 || { echo "Unit tests failed"; exit 1; }
           echo "Preflight passed"
-      - name: Bounded MCP pilot
+      - name: Paired capsule evaluation
         working-directory: private-fang
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           FANG_PROVIDER: groq
         run: |
-          test -n "$GROQ_API_KEY" || { echo "Missing Groq secret"; exit 1; }
-          python tools/fang_mcp_session.py --allow-cloud --model openai/gpt-oss-20b --persona-variant card --max-calls 12 --seconds 300 --out /tmp/fang-pilot >/tmp/fang-pilot.log 2>&1 || { python -c 'import re; s=open("/tmp/fang-pilot.log").read(); print("Rate limits:", re.findall(r"GROQ_LIMIT [a-z-]+ [0-9.ms h]+", s)); print("Exception classes:", re.findall(r"([A-Za-z_][A-Za-z0-9_.]*(?:Error|Exception|ExceptionGroup)):", s)); print("HTTP codes:", re.findall(r"HTTP Error ([0-9]{3})", s)); print("Known markers:", [x for x in ("Connection closed","Executable does not exist","No module named","Permission denied","Missing","Traceback","Timeout","BrowserType.launch","TargetClosedError") if x in s])'; exit 1; }
+          python tools/fang_capsule_ab.py >/tmp/fang-ab.log 2>&1 || { python -c 'import re; s=open("/tmp/fang-ab.log").read(); print("Exception classes:", re.findall(r"([A-Za-z_][A-Za-z0-9_.]*(?:Error|Exception)):", s))'; exit 1; }
           python - <<'PY'
           import json, collections
-          with open('/tmp/fang-pilot/session.jsonl') as f:
-              counts = collections.Counter(json.loads(line)['kind'] for line in f)
-          print({k: counts[k] for k in ('observation','speech','action_outcome')})
-          assert counts['speech'] and counts['action_outcome']
-          from cryptography.hazmat.primitives import serialization, hashes
-          from cryptography.hazmat.primitives.asymmetric import padding
-          from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-          import base64, os, zlib
-          rows=[json.loads(line) for line in open('/tmp/fang-pilot/session.jsonl')]
-          data=json.dumps([r for r in rows if r['kind'] in ('speech','action_outcome','session_end')],ensure_ascii=False).encode()
-          key=AESGCM.generate_key(bit_length=256); nonce=os.urandom(12)
-          pub=serialization.load_pem_public_key(base64.b64decode('LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUlJQm9qQU5CZ2txaGtpRzl3MEJBUUVGQUFPQ0FZOEFNSUlCaWdLQ0FZRUF5d0JDWEkrWVd4cVlqZ1pIQTFWZwpRald1N2hnT0xINm42anF0UXp3S2xhSjFkMjFrQXdYN2s4Um1qVUNmQ2hZR2piQmNjMy9YdXduWExoVFhmdDZNCmJ4UUw4MjFEN0xMSEJuKzNnOVpKd2hSaC9jdkFVWmdsaENBLzVueXBNUzZrUk8wQ0craytGc0o0emRYeHBYa2IKNVQwWjlqQmVtbzJEbytlTVo2YWpWU0ZvTUhxRFZJVFV3VlJJLy82T040ZC9pdHZqcFZUVzR4NHZUOEc5S2YxbAp3M0FObzlJNVRRdjY4ZTFOMG95YkhsQ0NBU1ZQSXc4MXVzSGxuamkwQVNjUkxwL3hLT3NUVE1OK1hMSVdhM2h0CjZqZysreGZ6d0tRMW00ZnptVEF1V0g1S2ptRnNPbEpsRytQbTlTN0xwOVFBaG1COWZEM2pDa0ErSFM0UlZYZVYKQXdpTVhmSFRscTJ0eVF1RzcxTHFnSDlzWmNUZzIzaDY3OVhKT0lWdThqUkpTRWMyTU4yVzhlcW81cWJkUXE3agpoOEd1c28zMUNtcWlFQTlvRnEzdjRaejh0VWk3MEhBaGVReTJTdXdydGNYdzNpeUlVNUgvcHB0eFY0ZkszMGc4CjV0Q3VvcE1CQkh5VXlDKzlzTDFrNnNpWG1mU0RkQ1pOS01xRUpNTlQ0Vi9aQWdNQkFBRT0KLS0tLS1FTkQgUFVCTElDIEtFWS0tLS0tCg=='))
-          wrapped=pub.encrypt(key,padding.OAEP(mgf=padding.MGF1(hashes.SHA256()),algorithm=hashes.SHA256(),label=None))
-          encrypted=base64.b64encode(wrapped+nonce+AESGCM(key).encrypt(nonce,zlib.compress(data),None)).decode()
-          for i in range(0,len(encrypted),1000): print('FANG_ENCRYPTED '+encrypted[i:i+1000])
-          print('Session elapsed ms:', rows[-1]['elapsed_ms'])
+          rows=json.load(open('/tmp/fang-ab.json'))
+          assert len(rows)==12
+          for v in ('card_baseline','card'):
+              subset=[r for r in rows if r['variant']==v]
+              print(v, 'samples', len(subset), 'nonempty', sum(bool(r['speech'].strip()) for r in subset))
           PY
