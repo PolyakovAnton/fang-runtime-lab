@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: PolyakovAnton/fang-ai-studio
-          ref: 44893d82a6f55aaa9afa8ec9d604afada55107ec
+          ref: 217a63befb2337e4e772ffc87ac8ef65b828a297
           token: ${{ secrets.FANG_REPO_TOKEN }}
           persist-credentials: false
           path: private-fang
