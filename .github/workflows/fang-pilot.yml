@@ -1,6 +1,9 @@
 name: FANG private pilot
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/fang-pilot.yml']
 permissions:
   contents: read
 jobs:
