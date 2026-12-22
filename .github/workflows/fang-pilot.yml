@@ -39,6 +39,8 @@ jobs:
           import json, collections
           rows=json.load(open('/tmp/fang-ab.json'))
           assert len(rows)==12
+          for r in rows:
+              print('FANG_SAMPLE '+json.dumps({'scene':r['scene'],'variant':r['variant'],'speech':r['speech']},ensure_ascii=True))
           for v in ('card_baseline','card'):
               subset=[r for r in rows if r['variant']==v]
               print(v, 'samples', len(subset), 'nonempty', sum(bool(r['speech'].strip()) for r in subset))
