@@ -31,14 +31,11 @@ jobs:
       - name: Bounded MCP pilot
         working-directory: private-fang
         env:
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          FANG_PROVIDER: openrouter
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          FANG_PROVIDER: groq
         run: |
-          test -n "$OPENROUTER_API_KEY" || { echo "Missing OpenRouter secret"; exit 1; }
-          MODEL=$(python -c 'from openai import OpenAI; import os; c=OpenAI(api_key=os.environ["OPENROUTER_API_KEY"],base_url="https://openrouter.ai/api/v1"); ids=[m.id for m in c.models.list().data if m.id.endswith(":free")]; preferred=[m for s in ("deepseek","qwen","kimi","120b","70b") for m in ids if s in m.lower()]; print(next(iter(preferred or ids),""))')
-          test -n "$MODEL" || { echo "No free models available"; exit 1; }
-          echo "Selected free model: $MODEL"
-          python tools/fang_mcp_session.py --allow-cloud --model "$MODEL" --persona-variant card --max-calls 5 --seconds 120 --out /tmp/fang-pilot >/tmp/fang-pilot.log 2>&1 || { python -c 'import re; s=open("/tmp/fang-pilot.log").read(); print("Rate limits:", re.findall(r"GROQ_LIMIT [a-z-]+ [0-9.ms h]+", s)); print("Exception classes:", re.findall(r"([A-Za-z_][A-Za-z0-9_.]*(?:Error|Exception|ExceptionGroup)):", s)); print("HTTP codes:", re.findall(r"HTTP Error ([0-9]{3})", s)); print("Known markers:", [x for x in ("Connection closed","Executable does not exist","No module named","Permission denied","Missing","Traceback","Timeout","BrowserType.launch","TargetClosedError") if x in s])'; exit 1; }
+          test -n "$GROQ_API_KEY" || { echo "Missing Groq secret"; exit 1; }
+          python tools/fang_mcp_session.py --allow-cloud --model openai/gpt-oss-20b --persona-variant card --max-calls 12 --seconds 300 --out /tmp/fang-pilot >/tmp/fang-pilot.log 2>&1 || { python -c 'import re; s=open("/tmp/fang-pilot.log").read(); print("Rate limits:", re.findall(r"GROQ_LIMIT [a-z-]+ [0-9.ms h]+", s)); print("Exception classes:", re.findall(r"([A-Za-z_][A-Za-z0-9_.]*(?:Error|Exception|ExceptionGroup)):", s)); print("HTTP codes:", re.findall(r"HTTP Error ([0-9]{3})", s)); print("Known markers:", [x for x in ("Connection closed","Executable does not exist","No module named","Permission denied","Missing","Traceback","Timeout","BrowserType.launch","TargetClosedError") if x in s])'; exit 1; }
           python - <<'PY'
           import json, collections
           with open('/tmp/fang-pilot/session.jsonl') as f:
